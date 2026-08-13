@@ -1,0 +1,61 @@
+cmake_minimum_required(VERSION 3.15)
+project(ced_dll CXX)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+
+if(NOT DEFINED CED_ROOT)
+    # Default: one directory up from this CMakeLists.txt
+    get_filename_component(CED_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+endif()
+file(TO_CMAKE_PATH "${CED_ROOT}" CED_ROOT)
+
+set(CED_SOURCES
+    ${CED_ROOT}/compact_enc_det/compact_enc_det.cc
+    ${CED_ROOT}/compact_enc_det/compact_enc_det_hint_code.cc
+    ${CED_ROOT}/compact_enc_det/ced_c_api.cc
+    ${CED_ROOT}/util/encodings/encodings.cc
+    ${CED_ROOT}/util/languages/languages.cc
+)
+
+add_library(ced SHARED ${CED_SOURCES})
+
+target_include_directories(ced PUBLIC ${CED_ROOT})
+
+# Export all symbols when building the DLL; consumers get dllimport automatically
+# via the generated export header.
+include(GenerateExportHeader)
+generate_export_header(ced
+    BASE_NAME CED
+    EXPORT_MACRO_NAME CED_EXPORT
+    EXPORT_FILE_NAME ced_export.h
+)
+target_include_directories(ced PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+
+if(MSVC)
+    target_compile_definitions(ced PRIVATE
+        UNICODE _UNICODE STRICT NOMINMAX
+    )
+    # Suppress narrowing / deprecation warnings inherited from upstream code
+    target_compile_options(ced PRIVATE /W3 /wd4267 /wd4244 /wd4996)
+    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+endif()
+
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+install(TARGETS ced
+    RUNTIME DESTINATION bin
+    ARCHIVE DESTINATION lib
+)
+install(FILES
+    compact_enc_det/compact_enc_det.h
+    util/encodings/encodings.h
+    util/encodings/encodings.pb.h
+    util/languages/languages.h
+    util/languages/languages.pb.h
+    ${CMAKE_CURRENT_BINARY_DIR}/ced_export.h
+    DESTINATION include
+)
